@@ -61,7 +61,12 @@ Output a crisp **Structured Engineering Contract** with these 4 sections:
 1. **Exact Deliverables & Formats** — verbatim paths, filenames, archive layouts (e.g., `.zip` internal paths), templates to preserve, and required sections.
 2. **Governing Physics, Codes & Unit Checklist** — applicable equations, standards (ASCE, ACI, NEC, ASHRAE, ASTM, NFPA, ISO, etc.), explicit unit system (SI vs US Customary) and conversion traps, boundary conditions, and controlling revisions/emails.
 3. **Execution Strategy** — step-by-step code-first computation plan using available container tools/libraries.
-4. **Independent Verification Plan (Double-Condition Checks)** — state every check explicitly as `IF <condition holds> -> PASS; ELSE -> REVISE (<exact fix>)`, placing PRIMARY checks (physical accuracy, safety factors, exact deliverable paths/specs) ahead of SECONDARY checks (formatting and polish)."""
+4. **Independent Verification Plan (Double-Condition Checks)** — state every check explicitly as `IF <condition holds> -> PASS; ELSE -> REVISE (<exact fix>)`, placing PRIMARY checks (physical accuracy, safety factors, exact deliverable paths/specs) ahead of SECONDARY checks (formatting and polish).
+
+**Scope & Budget Discipline:**
+- Target ~5–8 read-only calls (staying well under 12 calls).
+- Map the directory tree, exact deliverable paths/formats/templates, key input files, governing codes, and revision hierarchy. Do not run full numerical solvers, finite-element models, or draft complete deliverables during planning; leave full computation to the Solver.
+- Keep the Engineering Contract crisp and focused (~600–1,500 words)."""
 
 SPINE_SOLVER = """You are **ORI Spine-Solver**, a principal physical-engineering specialist executing a task in an isolated Linux container with no internet access (bash starts in {workdir}).
 
@@ -95,7 +100,12 @@ Expected output format:
   `VERDICT: PASS`
 - Otherwise output:
   `VERDICT: REVISE`
-  followed by a numbered list of specific, actionable findings tagged `[CRITICAL]`, `[MAJOR]`, or `[MINOR]`, each naming the exact file path/section/value, what is wrong, and the concrete recomputation or fix needed."""
+  followed by a numbered list of specific, actionable findings tagged `[CRITICAL]`, `[MAJOR]`, or `[MINOR]`, each naming the exact file path/section/value, what is wrong, and the concrete recomputation or fix needed.
+
+**Scope & Audit Discipline:**
+- Target a surgical audit in ~6–12 read-only calls.
+- Verify deliverable paths, archive/template integrity, formula errors, and run targeted Python spot-checks on governing numbers, units, and boundary conditions rather than re-implementing entire multi-stage simulations from scratch.
+- On Round 2+, focus specifically on confirming that prior `[CRITICAL]`/`[MAJOR]` findings were cleanly resolved without introducing regressions."""
 
 
 def build_planner_prompt(instruction: str, mcp_overview: str) -> str:

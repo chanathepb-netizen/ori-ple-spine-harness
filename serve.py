@@ -30,6 +30,13 @@ WRAP_UP = {
     "role": "user",
     "content": "Time is up for this step. Stop and reply with your answer.",
 }
+TURN_WRAP_UP = {
+    "role": "user",
+    "content": "You have reached the turn budget for this stage. Stop calling tools and reply with your concise output.",
+}
+PLAN_MAX_TURNS = int(os.environ.get("ORI_SPINE_PLAN_MAX_TURNS", "12"))
+CRITIC_MAX_TURNS = int(os.environ.get("ORI_SPINE_CRITIC_MAX_TURNS", "14"))
+FIX_MAX_TURNS = int(os.environ.get("ORI_SPINE_FIX_MAX_TURNS", "24"))
 RESULT_CHARS = 20_000
 RETRY_WAITS = (5, 15, 30, 60, 120)
 CONTEXT_FULL = re.compile(
@@ -52,10 +59,13 @@ def get_model() -> str:
   return os.environ["MODEL_NAME"]
 
 
-def get_effort(model: str) -> str:
+def get_effort(model: str, stage: str = "SOLVE") -> str:
   override = os.environ.get("REASONING_EFFORT")
   if override:
     return override
+  stage_upper = stage.upper()
+  if stage_upper == "PLAN" or stage_upper.startswith("MACHLOKET"):
+    return "high"
   lower = model.lower()
   if any(m in lower for m in MAX_EFFORT_MODELS):
     return "max"
@@ -73,7 +83,7 @@ def get_max_output_tokens() -> int:
 
 
 def get_max_fix_rounds() -> int:
-  return max(0, int(os.environ.get("ORI_SPINE_MAX_FIX_ROUNDS", "3")))
+  return max(0, int(os.environ.get("ORI_SPINE_MAX_FIX_ROUNDS", "2")))
 
 
 def get_client() -> openai.AsyncOpenAI:
@@ -371,22 +381,29 @@ async def agent(
     stage: str,
     read_only: bool = False,
     final: bool = False,
+    max_turns: int | None = None,
 ) -> str:
-  """Runs one tool-calling role loop until completion or step deadline."""
+  """Runs one tool-calling role loop until completion, turn cap, or deadline."""
   model = get_model()
-  effort = get_effort(model)
+  effort = get_effort(model, stage)
   max_tokens = get_max_output_tokens()
   client = get_client()
   sem = asyncio.Semaphore(MAX_TOOL_CONCURRENCY)
 
   nudges, head, waits = 0, "", iter(RETRY_WAITS)
-  await session.log(f"[ORI-SPINE] stage={stage} START (model={model})")
+  turn_count = 0
+  await session.log(
+      f"[ORI-SPINE] stage={stage} START (model={model} effort={effort} max_turns={max_turns})"
+  )
 
   while True:
     left = session.time_left()
-    wrap_up = left is not None and left < until
-    if wrap_up and messages[-1:] != [WRAP_UP]:
-      messages.append(dict(WRAP_UP))
+    time_up = left is not None and left < until
+    turn_budget_hit = max_turns is not None and turn_count >= max_turns
+    wrap_up = time_up or turn_budget_hit
+    wrap_up_msg = WRAP_UP if time_up else TURN_WRAP_UP
+    if wrap_up and messages[-1:] != [wrap_up_msg]:
+      messages.append(dict(wrap_up_msg))
     if left is None:
       timeout: float | None = None
     elif wrap_up:
@@ -468,6 +485,7 @@ async def agent(
 
     tool_msgs = await asyncio.gather(*(_exec_one(c) for c in calls))
     messages.extend(tool_msgs)
+    turn_count += 1
     now_left = session.time_left()
     if now_left is not None:
       mins_left = int((now_left - until) // 60)
@@ -512,6 +530,7 @@ async def solve(session: taskbridge.Session) -> str:
       plan_until,
       stage="PLAN",
       read_only=True,
+      max_turns=PLAN_MAX_TURNS,
   )
 
   # Stage 2: Spine-Solver (code-first execution & self-audit)
@@ -532,6 +551,7 @@ async def solve(session: taskbridge.Session) -> str:
       stage="SOLVE",
       read_only=False,
       final=True,
+      max_turns=None,
   )
 
   # Stages 3 & 4: Fresh-context Machloket Critic <-> Teshuvah Repair
@@ -556,6 +576,7 @@ async def solve(session: taskbridge.Session) -> str:
         WRAP_UP_SEC,
         stage=f"MACHLOKET-R{round_num}",
         read_only=True,
+        max_turns=CRITIC_MAX_TURNS,
     )
     passed, entries = spine.record_machloket(round_num, verdict_text)
     await session.log(
@@ -589,6 +610,7 @@ async def solve(session: taskbridge.Session) -> str:
         stage=f"TESHUVAH-R{round_num}",
         read_only=False,
         final=True,
+        max_turns=FIX_MAX_TURNS,
     )
     if updated:
       summary = updated

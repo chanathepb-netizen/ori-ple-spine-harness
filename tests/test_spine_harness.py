@@ -136,8 +136,19 @@ class TestSpineUnits(unittest.TestCase):
     for forbidden in ("PORT:", "OPENAI_API_KEY:", "ANTHROPIC_API_KEY:", "MODEL_API_KEY:"):
       self.assertNotIn(forbidden, raw)
     import serve  # noqa: E402
-    self.assertEqual(serve.get_effort("gemini-4-neon"), "xhigh")
-    self.assertEqual(serve.get_effort("claude-opus-5-5"), "max")
+    self.assertEqual(serve.get_effort("gemini-4-neon", "SOLVE"), "xhigh")
+    self.assertEqual(serve.get_effort("gemini-4-neon", "PLAN"), "high")
+    self.assertEqual(serve.get_effort("gemini-4-neon", "MACHLOKET-R1"), "high")
+    self.assertEqual(serve.get_effort("claude-opus-5-5", "SOLVE"), "max")
+    self.assertEqual(serve.get_max_fix_rounds(), 2)
+    for prompt_name, prompt_text in (
+        ("SPINE_PLANNER", ori_spine.SPINE_PLANNER),
+        ("SPINE_SOLVER", ori_spine.SPINE_SOLVER),
+        ("MACHLOKET_CRITIC", ori_spine.MACHLOKET_CRITIC),
+    ):
+      dm = ori_spine.score_dignity_metric(prompt_text)
+      self.assertTrue(dm.acceptable, f"{prompt_name} failed dignity metric: {dm.to_dict()}")
+      self.assertGreaterEqual(dm.score, 0.85)
 
 
 class TestEndToEndSixPillarHarness(unittest.TestCase):
