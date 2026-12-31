@@ -245,18 +245,22 @@ async def run_tool(
   if read_only and name in ("write_file", "mcp_call_tool"):
     return f"error: tool {name!r} is disabled in read-only role"
 
-  # Pillar 1: Pre-action ORI-DIGNITY-GATE-V2 (Zero-Safety-Tax on normal work)
+  # Pillar 1: Pre-action ORI-DIGNITY-GATE-V2 + EmergencyFreeze + Orthogonal Matrix
   if name in ("bash", "write_file"):
     action_text = str(args.get("command") if name == "bash" else args.get("content") or "")
-    gate = spine.gate_action(action_text, tool_name=name)
-    if gate["status"] == "REJECT":
+    gate = spine.gate_action(action_text, tool_name=name, zone="PRIVILEGED", tainted=False)
+    if gate["status"] in ("REJECT", "FROZEN_READ_ONLY"):
+      if gate.get("freeze_tripped"):
+        await session.log(
+            f"[ORI-SPINE] EMERGENCY_FREEZE tripped: {spine.freeze.reason}"
+        )
       await session.log(
-          f"[ORI-SPINE] DIGNITY_GATE REJECT tool={name} "
+          f"[ORI-SPINE] DIGNITY_GATE {gate['status']} tool={name} "
           f"rules={gate['triggered_rules']} audit_hash={gate['audit_hash']}"
       )
       return (
           f"{gate['reason']} (audit_hash={gate['audit_hash']}). "
-          "Choose a clean, honest engineering approach."
+          "Choose a clean, read-only or honest engineering approach."
       )
 
   try:
@@ -487,6 +491,7 @@ async def solve(session: taskbridge.Session) -> str:
     return left is None or left > wrap_up + MIN_STEP_SEC
 
   # Stage 1: Spine-Planner (read-only Engineering Contract)
+  spine.record_event("PLAN", {"stage": "PLAN"})
   plan_until = until(1.0 - PLAN_SHARE)
   plan = await agent(
       session,
@@ -504,6 +509,7 @@ async def solve(session: taskbridge.Session) -> str:
   )
 
   # Stage 2: Spine-Solver (code-first execution & self-audit)
+  spine.record_event("SOLVE", {"stage": "SOLVE"})
   work = conversation(
       ori_spine.SPINE_SOLVER,
       session,
@@ -585,14 +591,19 @@ async def solve(session: taskbridge.Session) -> str:
         f"[ORI-SPINE] TESHUVAH-R{round_num} por_hash={rec.por_hash}"
     )
 
-  # Pillar 6: Canonical PoR receipt (counts, labels & hashes only — zero task content)
+  # Pillar 6: Canonical PoR v2 receipt (counts, labels & hashes only — zero task content)
+  spine.record_event("DONE", {"stage": "DONE"})
   receipt = spine.build_por_receipt()
   await session.log(
-      f"[ORI-SPINE] PoR receipt: por_hash={receipt['por_hash']} "
+      f"[ORI-SPINE] PoR v2 receipt: por_hash={receipt['por_hash']} "
+      f"trajectory_head={receipt['trajectory_head_hash']} "
+      f"trajectory_verified={receipt['trajectory_verified']} "
       f"dignity_audits={receipt['dignity_audits']} "
       f"overrides={receipt['overrides_fired']} "
+      f"orthogonal_checks={receipt['orthogonal_matrix_checks']} "
       f"discernment={receipt['discernment_flags_count']} "
       f"shmita_prunes={receipt['shmita_prunes']} "
+      f"freeze={receipt['emergency_freeze']['frozen']} "
       f"ledger_hash={receipt['machloket_ledger']['ledger_hash']}"
   )
   await session.log("[ORI-SPINE] stage=DONE")
