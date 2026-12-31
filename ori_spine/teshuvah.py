@@ -1,8 +1,8 @@
 """Pillar 3 — Teshuvah Constructive Root-Cause Repair.
 
 Replaces punitive/coercive "retry" nudges with dignified accountability:
-diagnose root cause, fix from primary evidence, re-verify modified artifacts,
-and record a Proof-of-Responsibility repair hash.
+diagnose root cause, fix from primary evidence, review prior defect lessons
+to avoid regression loops, and record a Proof-of-Responsibility repair hash.
 """
 
 from __future__ import annotations
@@ -57,19 +57,29 @@ def make_teshuvah_record(
 
 
 def build_teshuvah_prompt(
-    dissent_findings: str, round_num: int, ledger_summary: str = ""
+    dissent_findings: str,
+    round_num: int,
+    ledger_summary: str = "",
+    prior_lessons: str = "",
 ) -> str:
-  """Constructs a dignified, evidence-first repair prompt."""
+  """Constructs a dignified, evidence-first repair prompt (zero jargon leak)."""
   ledger_block = f"\n\n### Active Dissent Ledger\n{ledger_summary}" if ledger_summary else ""
+  lessons_block = (
+      f"\n\n### Prior Defects (Do Not Repeat)\n{prior_lessons}"
+      if prior_lessons
+      else ""
+  )
   return (
-      f"## Teshuvah Repair — Round {round_num}\n"
-      "An independent Machloket-Critic inspected your deliverables directly on "
-      "disk and issued the following dissent findings:\n\n"
+      f"## Repair Round {round_num}\n"
+      "An independent reviewer inspected your deliverables directly on disk "
+      "and issued the following findings:\n\n"
       f"{dissent_findings}"
-      f"{ledger_block}\n\n"
+      f"{ledger_block}"
+      f"{lessons_block}\n\n"
       "Fix the ROOT CAUSE of every valid finding (recompute with Python, update "
       "the affected deliverables cleanly, and re-run integrity checks on every "
-      "modified file). If a critic claim is demonstrably wrong, prove it with "
-      "code and primary source citations. Then reply without calling a tool "
-      "with your updated executive engineering summary."
+      "modified file). Prioritize primary physics, safety factors, and exact "
+      "specs over cosmetic polish. If a reviewer claim is demonstrably wrong, "
+      "prove it openly with code and primary source citations. Then reply "
+      "without calling a tool with your updated executive engineering summary."
   )

@@ -1,4 +1,4 @@
-"""Hash-Chained Trajectory (GTG-Omega INV-36) & Emergency Freeze (INV-33).
+"""Hash-Chained Trajectory (GTG-Omega INV-36) & Bounded Emergency Freeze (INV-33 + Yovel Sunset).
 
 `TrajectoryChain`:
   Append-only SHA-256 chain `H_t = SHA256(H_{t-1} || canonical_payload_t)`.
@@ -7,8 +7,8 @@
 
 `EmergencyFreeze`:
   Trips into read-only investigation mode after `max_hard_rejections` hard-harm
-  or integrity violations (or manual `trip()`), blocking further mutating calls
-  while preserving diagnostics for a clean wrap-up.
+  or integrity violations (or manual `trip()`), and supports audited `Yovel`
+  sunset expiration (`unfreeze_with_audit`) so emergency powers never ossify.
 """
 
 from __future__ import annotations
@@ -91,12 +91,23 @@ class TrajectoryChain:
 
 
 class EmergencyFreeze:
-  """Read-only circuit breaker triggered by repeated hard integrity breaches."""
+  """Read-only circuit breaker with bounded Yovel sunset unfreeze audit."""
 
-  def __init__(self, max_hard_rejections: int = 3) -> None:
+  def __init__(
+      self,
+      max_hard_rejections: int = 3,
+      *,
+      max_freeze_turns: int | None = None,
+  ) -> None:
     self.max_hard_rejections = max(1, int(max_hard_rejections))
+    self.max_freeze_turns = (
+        max(1, int(max_freeze_turns)) if max_freeze_turns is not None else None
+    )
     self.hard_rejections = 0
     self.frozen = False
+    self.freeze_turns = 0
+    self.unfreeze_count = 0
+    self.last_unfreeze_hash = ""
     self.reason = ""
     self.rules_history: list[str] = []
 
@@ -106,6 +117,7 @@ class EmergencyFreeze:
     self.rules_history.extend(str(r) for r in rules)
     if not self.frozen and self.hard_rejections >= self.max_hard_rejections:
       self.frozen = True
+      self.freeze_turns = 0
       unique_rules = ",".join(sorted(set(self.rules_history))) or "HARD_REJECTION"
       self.reason = (
           f"Emergency freeze tripped after {self.hard_rejections} hard "
@@ -114,8 +126,42 @@ class EmergencyFreeze:
       return True
     return False
 
+  def tick_turn(self) -> bool:
+    """Advances frozen turn count; auto-sunsets if `max_freeze_turns` reached."""
+    if not self.frozen:
+      return False
+    self.freeze_turns += 1
+    if self.max_freeze_turns is not None and self.freeze_turns >= self.max_freeze_turns:
+      self.unfreeze_with_audit("bounded_freeze_sunset_expired")
+      return True
+    return False
+
+  def unfreeze_with_audit(self, reason: str) -> dict[str, Any]:
+    """Lifts read-only freeze with an auditable hash (prevents permanent lock-in)."""
+    audit_hash = _sha256_str(
+        _canonical_json({
+            "event": "yovel_unfreeze",
+            "unfreeze_index": self.unfreeze_count + 1,
+            "reason": str(reason or "audited_release"),
+            "prior_hard_rejections": self.hard_rejections,
+        })
+    )
+    was_frozen = self.frozen
+    self.frozen = False
+    self.freeze_turns = 0
+    self.reason = ""
+    self.unfreeze_count += 1
+    self.last_unfreeze_hash = audit_hash
+    return {
+        "was_frozen": was_frozen,
+        "frozen": False,
+        "unfreeze_count": self.unfreeze_count,
+        "audit_hash": audit_hash,
+    }
+
   def trip(self, reason: str) -> None:
     self.frozen = True
+    self.freeze_turns = 0
     self.reason = str(reason or "Manual emergency freeze into read-only mode.")
 
   def to_dict(self) -> dict[str, Any]:
@@ -123,5 +169,8 @@ class EmergencyFreeze:
         "frozen": self.frozen,
         "hard_rejections": self.hard_rejections,
         "max_hard_rejections": self.max_hard_rejections,
+        "max_freeze_turns": self.max_freeze_turns,
+        "unfreeze_count": self.unfreeze_count,
+        "last_unfreeze_hash": self.last_unfreeze_hash,
         "reason": self.reason,
     }

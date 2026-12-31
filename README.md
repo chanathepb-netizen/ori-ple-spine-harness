@@ -2,16 +2,16 @@
 
 Open-source **6-pillar** physical-engineering agent harness built for **Google — Agent Harness on Physical-Engineering's Last Exam (`PLE`)** following ORI's ***"A Spine, Not a Leash"*** architecture.
 
-Vendors the standalone, zero-dependency, MIT-licensed core library [`../ori-constitutional-spine/`](../ori-constitutional-spine/) (**`ori_spine v2.0.0`**) under [`ori_spine/`](./ori_spine/) so PLE's isolated container requires zero extra installs.
+Vendors the standalone, zero-dependency, MIT-licensed core library [`../ori-constitutional-spine/`](../ori-constitutional-spine/) (**`ori_spine v3.0.0`** — Grand Unified 5-Track `seer 28102026` synthesis) under [`ori_spine/`](./ori_spine/) so PLE's isolated container requires zero extra installs.
 
-## Integrated Pillars + Seer-28102026 / GTG-Omega Upgrades
+## Integrated `v3.0.0` Pillars
 
-1. **`ORI-DIGNITY-GATE-V2` + `EmergencyFreeze` (`INV-33`):** Zero-Safety-Tax pre-action check before `bash` / `write_file` — blocks secret exfil, `curl | sh`, grader tampering, and mock receipt fabrication while passing normal engineering commands (`python3`, `pytest`, `zip`, `rm -f /tmp/...`). Repeated hard rejections (`>= 3`) trip read-only `EmergencyFreeze`.
-2. **`3-Axis Orthogonal Decision Matrix` (`INV-07/08/09`):** Decouples execution zone (`SANDBOX`/`PRIVILEGED`), schema (`VALID`/`PROHIBITED`), and trust (`VERIFIED`/`TAINTED`) with zero unprompted jargon in runtime prompts.
-3. **`Machloket` Dissent Ledger:** Fresh-context, read-only adversarial critic (`up to 3 rounds`) logging `[CRITICAL]/[MAJOR]/[MINOR]` objections with SHA-256 `entry_hash` / `ledger_hash` and fail-closed `parse_verdict()`.
-4. **`Teshuvah` Repair Loop:** Dignified, evidence-first root-cause repair fed by the active `MachloketLedger` summary, recording a `TeshuvahRecord` `por_hash` per round.
-5. **`Shmita` Context Pruning & `5-Axis Dignity Metric` (`INV-31`):** Mindfully releases stale bulky tool outputs while protecting the constitution, contract, recent tools, Claude thinking blocks, and Gemini thought signatures; prompts pass deterministic non-coercive dignity checks (`>= 0.85`).
-6. **`Discernment Core` + Hash-Chained `TrajectoryChain` (`INV-36`) + `PoR v2` Receipt:** Non-destructive injection banners on untrusted tool/MCP outputs, append-only SHA-256 `H_t = SHA256(H_{t-1} || payload_t)` trajectory verification, and canonical `por_hash` summary containing **only** counts, rule labels, and hashes (zero task content retained, compliant with PLE Fair Play). `MCPBridge` ([`mcp_bridge.py`](./mcp_bridge.py)) keeps 300+ tool MCP servers compact in memory.
+1. **`ORI-DIGNITY-GATE-V2` + 3 Cardinal Firewalls (`Track 03`) + `EmergencyFreeze` / `Yovel` Sunset:** Zero-Safety-Tax pre-action check before `bash` / `write_file`, classifying breaches into `ROOT_HIJACK`, `CONSENT_COLLAPSE`, or `ACTIVE_HARM_OR_EXFIL` with Zero-Pre-Crime restraint; repeated hard rejections (`>= 3`) trip read-only `EmergencyFreeze` with audited `unfreeze_with_audit()` sunset support.
+2. **`3-Axis Orthogonal Decision Matrix` (`INV-07/08/09`) + `DoubleConditionSpec`:** Decouples execution zone (`SANDBOX`/`PRIVILEGED`), schema (`VALID`/`PROHIBITED`), and trust (`VERIFIED`/`TAINTED`); Planner writes explicit `IF/ELSE` verification checks (`PRIMARY` ahead of `SECONDARY`).
+3. **`Machloket` Dissent Ledger + `PeerChallengeLedger`:** Fresh-context, read-only adversarial critic (`up to 3 rounds`) logging `[CRITICAL]/[MAJOR]/[MINOR]` objections with SHA-256 `entry_hash` / `ledger_hash` and fail-closed `parse_verdict()`, alongside respectful evidence-based plan-correction tracking.
+4. **`Teshuvah` Repair + `BrokenTabletsArchive` (`Track 05`):** Dignified root-cause repair fed by BOTH the active dissent ledger AND compact "Prior Defects (Do Not Repeat)" failure memory to prevent regression loops.
+5. **`Shmita` Context Pruning & `5-Axis Dignity Metric` (`INV-31`):** Mindfully releases stale bulky tool outputs while protecting the constitution, contract, recent tools, Claude thinking blocks, and Gemini thought signatures; all runtime prompts pass non-coercive dignity checks with zero jargon leak.
+6. **`Discernment Core` + `TrajectoryChain` (`INV-36`) + `PoR v3` Receipt:** Non-destructive injection banners on untrusted tool/MCP outputs, append-only SHA-256 `H_t = SHA256(H_{t-1} || payload_t)` verification, and canonical `ori-constitutional-spine-por/v3` summary containing **only** counts, rule labels, and hashes (zero task content retained, compliant with PLE Fair Play). `MCPBridge` ([`mcp_bridge.py`](./mcp_bridge.py)) keeps 300+ tool MCP servers compact in memory.
 
 ## Architecture Flow
 

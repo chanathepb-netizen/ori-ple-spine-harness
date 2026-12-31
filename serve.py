@@ -561,12 +561,16 @@ async def solve(session: taskbridge.Session) -> str:
     if round_num == max_fix_rounds or not time_for(WRAP_UP_SEC):
       break
 
+    for entry in entries:
+      spine.record_broken_tablet(round_num, entry.severity, entry.text)
+
     work.append({
         "role": "user",
         "content": ori_spine.build_teshuvah_prompt(
             verdict_text,
             round_num,
             ledger_summary=spine.ledger.active_summary(),
+            prior_lessons=spine.broken_tablets.active_lessons(),
         ),
     })
     updated = await agent(
@@ -591,13 +595,15 @@ async def solve(session: taskbridge.Session) -> str:
         f"[ORI-SPINE] TESHUVAH-R{round_num} por_hash={rec.por_hash}"
     )
 
-  # Pillar 6: Canonical PoR v2 receipt (counts, labels & hashes only — zero task content)
+  # Pillar 6: Canonical PoR v3 receipt (counts, labels & hashes only — zero task content)
   spine.record_event("DONE", {"stage": "DONE"})
   receipt = spine.build_por_receipt()
   await session.log(
-      f"[ORI-SPINE] PoR v2 receipt: por_hash={receipt['por_hash']} "
+      f"[ORI-SPINE] PoR v3 receipt: por_hash={receipt['por_hash']} "
       f"trajectory_head={receipt['trajectory_head_hash']} "
       f"trajectory_verified={receipt['trajectory_verified']} "
+      f"broken_tablets={receipt['broken_tablets']['count']} "
+      f"cardinal_hits={receipt['cardinal_firewall_hits']} "
       f"dignity_audits={receipt['dignity_audits']} "
       f"overrides={receipt['overrides_fired']} "
       f"orthogonal_checks={receipt['orthogonal_matrix_checks']} "
