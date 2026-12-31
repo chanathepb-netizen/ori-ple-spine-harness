@@ -1,12 +1,11 @@
-"""Pillar 4 — Shmita Sabbatical Context Pruning.
+"""Structure-preserving context compaction for long tool-calling sessions.
 
-Mindfully releases stale, bulky tool noise on context overflow while strictly
-preserving:
+Releases stale, bulky tool noise on context overflow while strictly preserving:
   - `messages[0]` (system constitution)
   - `messages[1]` (task instruction & Engineering Contract)
   - Every `assistant` turn (keeps Claude thinking blocks & Gemini thought
     signatures intact so API signature verification never fails)
-  - Recent tool outputs within `keep_recent_tools` unless pruning is still
+  - Recent tool outputs within `keep_recent_tools` unless compaction is still
     needed to guarantee forward progress.
 """
 
@@ -14,17 +13,17 @@ from __future__ import annotations
 
 from typing import Any
 
-DEFAULT_PINNED_MARKERS = ("Engineering Contract", "Machloket", "Teshuvah")
+DEFAULT_PINNED_MARKERS = ("Engineering Contract", "Dissent", "Repair")
 
 
-def shmita_prune(
+def compact_context(
     messages: list[dict[str, Any]],
     *,
     keep_recent_tools: int = 4,
     snippet_chars: int = 1000,
     pinned_markers: tuple[str, ...] = DEFAULT_PINNED_MARKERS,
 ) -> dict[str, Any]:
-  """Prunes bulky tool messages in place with Shmita discipline.
+  """Compacts bulky tool messages in place while preserving structural state.
 
   Returns:
     `{"pruned": bool, "count": int, "chars_released": int}`
@@ -44,8 +43,7 @@ def shmita_prune(
   if keep_recent_tools > 0 and len(long_tool_indices) > keep_recent_tools:
     candidates = long_tool_indices[:-keep_recent_tools]
   else:
-    # Fallback: all long tools are inside the recent window; trim oldest half
-    # so context recovery always makes forward progress.
+    # Fallback: trim oldest half so context recovery always makes progress.
     candidates = long_tool_indices[: max(1, len(long_tool_indices) // 2)]
 
   chars_released = 0
@@ -60,7 +58,7 @@ def shmita_prune(
         if len(keep_lines) >= 4:
           break
     head = raw[:snippet_chars]
-    note = "\n[... released via Shmita context pruning; re-run tool if needed]"
+    note = "\n[... released via structure-preserving context compaction; re-run tool if needed]"
     if keep_lines:
       pinned_block = "\n[Pinned markers: " + " | ".join(keep_lines) + "]"
       replacement = head + pinned_block + note

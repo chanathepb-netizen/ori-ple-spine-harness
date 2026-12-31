@@ -1,4 +1,4 @@
-"""Hash-Chained Trajectory (GTG-Omega INV-36) & Bounded Emergency Freeze (INV-33 + Yovel Sunset).
+"""Hash-Chained Trajectory (INV-36) & Bounded Emergency Freeze (INV-33).
 
 `TrajectoryChain`:
   Append-only SHA-256 chain `H_t = SHA256(H_{t-1} || canonical_payload_t)`.
@@ -7,8 +7,8 @@
 
 `EmergencyFreeze`:
   Trips into read-only investigation mode after `max_hard_rejections` hard-harm
-  or integrity violations (or manual `trip()`), and supports audited `Yovel`
-  sunset expiration (`unfreeze_with_audit`) so emergency powers never ossify.
+  or integrity violations (or manual `trip()`), and supports audited bounded
+  lockout sunset (`unfreeze_with_audit`) so emergency controls never ossify.
 """
 
 from __future__ import annotations
@@ -91,7 +91,7 @@ class TrajectoryChain:
 
 
 class EmergencyFreeze:
-  """Read-only circuit breaker with bounded Yovel sunset unfreeze audit."""
+  """Read-only circuit breaker with bounded lockout sunset unfreeze audit."""
 
   def __init__(
       self,
@@ -140,7 +140,7 @@ class EmergencyFreeze:
     """Lifts read-only freeze with an auditable hash (prevents permanent lock-in)."""
     audit_hash = _sha256_str(
         _canonical_json({
-            "event": "yovel_unfreeze",
+            "event": "bounded_sunset_unfreeze",
             "unfreeze_index": self.unfreeze_count + 1,
             "reason": str(reason or "audited_release"),
             "prior_hard_rejections": self.hard_rejections,

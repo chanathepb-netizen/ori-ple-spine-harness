@@ -1,8 +1,8 @@
-"""Pillar 3 — Teshuvah Constructive Root-Cause Repair.
+"""Constructive Root-Cause Repair Protocol.
 
-Replaces punitive/coercive "retry" nudges with dignified accountability:
-diagnose root cause, fix from primary evidence, review prior defect lessons
-to avoid regression loops, and record a Proof-of-Responsibility repair hash.
+Replaces generic retry nudges with evidence-driven accountability: diagnose
+the root cause, fix from primary inputs, review prior defect lessons to avoid
+regression loops, and record a Proof-of-Responsibility repair hash.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from typing import Any
 
 
 @dataclasses.dataclass
-class TeshuvahRecord:
+class RepairRecord:
   """Metadata-only record of a constructive repair round."""
 
   round_num: int
@@ -45,24 +45,24 @@ class TeshuvahRecord:
     }
 
 
-def make_teshuvah_record(
+def make_repair_record(
     round_num: int, addressed_hashes: list[str], summary_text: str
-) -> TeshuvahRecord:
+) -> RepairRecord:
   digest = f"0x{hashlib.sha256((summary_text or '').encode('utf-8', 'replace')).hexdigest()}"
-  return TeshuvahRecord(
+  return RepairRecord(
       round_num=round_num,
       addressed_hashes=list(addressed_hashes),
       summary_sha256=digest,
   )
 
 
-def build_teshuvah_prompt(
+def build_repair_prompt(
     dissent_findings: str,
     round_num: int,
     ledger_summary: str = "",
     prior_lessons: str = "",
 ) -> str:
-  """Constructs a dignified, evidence-first repair prompt (zero jargon leak)."""
+  """Constructs a clear, evidence-first root-cause repair prompt."""
   ledger_block = f"\n\n### Active Dissent Ledger\n{ledger_summary}" if ledger_summary else ""
   lessons_block = (
       f"\n\n### Prior Defects (Do Not Repeat)\n{prior_lessons}"

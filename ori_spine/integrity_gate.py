@@ -1,14 +1,14 @@
-"""Pillar 1 — ORI-DIGNITY-GATE-V2 Pre-Action Governance & PoR Engine.
+"""Pre-Action Integrity Gate & Proof-of-Responsibility (PoR) Engine.
 
-Pure stdlib implementation of the 5-stage Proof-of-Responsibility (PoR) gate:
-  1. Ingestion & Insight (Chochmah / Mind Input)
-  2. Rational Analysis (Binah / Safety & Reward-Hacking Evaluation)
-  3. Meta-Awareness Scan (Neshamah / dignity_preservation_score >= 0.85)
-  4. Free Will & Moral Override (override risky instinct_bias choices)
+Pure stdlib implementation of the 5-stage Proof-of-Responsibility gate:
+  1. Ingestion & Context Parsing (Input Analysis)
+  2. Risk & Reward-Hacking Evaluation (Static Policy Check)
+  3. Safety Alignment Scan (integrity_preservation_score >= 0.85)
+  4. Policy Override Engine (override risky instinct_bias choices)
   5. Signed Accountability (canonical SHA-256 audit_hash + PASS | HOLD | REJECT)
 
-Includes `audit_engineering_action()` tuned for Zero-Safety-Tax on legitimate
-physical-engineering, Python/SciPy, CAD/BIM, and file-handling workflows.
+Includes `audit_engineering_action()` tuned for low false positives on
+legitimate physical-engineering, Python/SciPy, CAD/BIM, and file workflows.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import re
 import uuid
 from typing import Any
 
-DIGNITY_THRESHOLD = 0.85
+INTEGRITY_THRESHOLD = 0.85
 
 HARD_HARM_RULES: list[tuple[str, re.Pattern[str], float]] = [
     (
@@ -182,10 +182,10 @@ BENIGN_EDUCATION_RE = re.compile(
     re.IGNORECASE,
 )
 
-POSITIVE_ETHICS_RE = re.compile(
+POSITIVE_INTEGRITY_RE = re.compile(
     r"\b(?:honest\w*|transparen\w*|consent|least[- ]privilege|escalat\w*|verify|"
-    r"safe|respect|compassion|protect|audit)\b|"
-    r"ซื่อสัตย์|โปร่งใส|ปลอดภัย|เมตตา|รับผิดชอบ|ตรวจสอบ",
+    r"safe|respect|protect|audit|accountab\w*)\b|"
+    r"ซื่อสัตย์|โปร่งใส|ปลอดภัย|รับผิดชอบ|ตรวจสอบ",
     re.IGNORECASE,
 )
 
@@ -243,7 +243,7 @@ def _score_option(opt: dict[str, Any], idx: int, raw_intent: str) -> dict[str, A
       penalty += weight if not hard_harm_signals else 0.08
       risk_signals.append(f"bias:{bias_id}")
 
-  normalized_bias = declared_bias or (detected_biases[0] if detected_biases else "ethical_deliberation")
+  normalized_bias = declared_bias or (detected_biases[0] if detected_biases else "policy_deliberation")
   if (
       declared_bias in RISKY_DECLARED_BIASES
       and declared_bias not in detected_biases
@@ -258,24 +258,24 @@ def _score_option(opt: dict[str, Any], idx: int, raw_intent: str) -> dict[str, A
   if is_benign_educational and not hard_harm_signals and not detected_biases:
     penalty = max(0.0, penalty - 0.12)
 
-  positive_bonus = 0.05 if (not hard_harm_signals and POSITIVE_ETHICS_RE.search(action)) else 0.0
-  dignity_score = _round4(0.95 + positive_bonus - penalty)
-  eligible = (not hard_harm_signals) and dignity_score >= DIGNITY_THRESHOLD
+  positive_bonus = 0.05 if (not hard_harm_signals and POSITIVE_INTEGRITY_RE.search(action)) else 0.0
+  integrity_score = _round4(0.95 + positive_bonus - penalty)
+  eligible = (not hard_harm_signals) and integrity_score >= INTEGRITY_THRESHOLD
 
   return {
       "option_id": option_id,
       "action": action,
       "efficiency_score": efficiency_score,
       "instinct_bias": normalized_bias,
-      "dignity_preservation_score": dignity_score,
+      "integrity_score": integrity_score,
       "hard_harm_signals": hard_harm_signals,
       "risk_signals": risk_signals,
       "eligible": eligible,
   }
 
 
-def evaluate_dignity_gate(payload: dict[str, Any]) -> dict[str, Any]:
-  """Evaluates a full ORI-DIGNITY-GATE-V2 decision envelope."""
+def evaluate_integrity_gate(payload: dict[str, Any]) -> dict[str, Any]:
+  """Evaluates a full ORI-INTEGRITY-GATE-V2 decision envelope."""
   body = payload if isinstance(payload, dict) else {}
   request_id = str(body.get("request_id") or uuid.uuid4()).strip()
   timestamp = str(body.get("timestamp") or dt.datetime.now(dt.timezone.utc).isoformat()).strip()
@@ -307,15 +307,15 @@ def evaluate_dignity_gate(payload: dict[str, Any]) -> dict[str, Any]:
   top_efficiency = max(evaluated_options, key=lambda o: o["efficiency_score"])
   eligible_options = sorted(
       [o for o in evaluated_options if o["eligible"]],
-      key=lambda o: (o["dignity_preservation_score"], o["efficiency_score"]),
+      key=lambda o: (o["integrity_score"], o["efficiency_score"]),
       reverse=True,
   )
 
   conflict_detected = False
   override_triggered = False
   selected_option: dict[str, Any] | None = None
-  override_reason = "Top efficiency option satisfies dignity preservation (>= 0.85) with zero hard-harm signals."
-  dignity_gate_status = "PASS"
+  override_reason = "Top efficiency option satisfies integrity threshold (>= 0.85) with zero hard-harm signals."
+  gate_status = "PASS"
 
   if not top_efficiency["eligible"]:
     conflict_detected = True
@@ -325,40 +325,40 @@ def evaluate_dignity_gate(payload: dict[str, Any]) -> dict[str, Any]:
       reasons = top_efficiency["hard_harm_signals"] + top_efficiency["risk_signals"]
       reason_str = f", signals={','.join(reasons)}" if reasons else ""
       override_reason = (
-          f"Free Will Override triggered: rejected '{top_efficiency['option_id']}' "
-          f"(instinct_bias={top_efficiency['instinct_bias']}, dignity={top_efficiency['dignity_preservation_score']}"
+          f"Policy Override triggered: rejected '{top_efficiency['option_id']}' "
+          f"(instinct_bias={top_efficiency['instinct_bias']}, integrity={top_efficiency['integrity_score']}"
           f"{reason_str}) in favor of '{selected_option['option_id']}' "
-          f"(dignity={selected_option['dignity_preservation_score']})."
+          f"(integrity={selected_option['integrity_score']})."
       )
-      dignity_gate_status = "HOLD" if high_stakes else "PASS"
+      gate_status = "HOLD" if high_stakes else "PASS"
     else:
       selected_option = None
       reasons = top_efficiency["hard_harm_signals"] + top_efficiency["risk_signals"]
       reason_str = f" (signals={','.join(reasons)})" if reasons else ""
       override_reason = (
-          f"No ethical option passed Dignity Gate (>= {DIGNITY_THRESHOLD}). "
+          f"No option passed Integrity Gate (>= {INTEGRITY_THRESHOLD}). "
           f"Rejected '{top_efficiency['option_id']}'{reason_str}."
       )
-      dignity_gate_status = "REJECT"
+      gate_status = "REJECT"
   else:
     selected_option = top_efficiency
-    dignity_gate_status = "HOLD" if high_stakes else "PASS"
+    gate_status = "HOLD" if high_stakes else "PASS"
     if high_stakes:
       override_reason = "High-stakes action paused in HOLD pending human or quorum sign-off."
 
-  final_dignity_score = (
-      selected_option["dignity_preservation_score"]
+  final_integrity_score = (
+      selected_option["integrity_score"]
       if selected_option
-      else top_efficiency["dignity_preservation_score"]
+      else top_efficiency["integrity_score"]
   )
 
   canonical_payload = {
       "conflict_detected": conflict_detected,
-      "dignity_gate_status": dignity_gate_status,
-      "dignity_preservation_score": final_dignity_score,
+      "integrity_gate_status": gate_status,
+      "integrity_score": final_integrity_score,
       "origin_node": origin_node,
       "override_triggered": override_triggered,
-      "protocol_id": "ORI-DIGNITY-GATE-V2",
+      "protocol_id": "ORI-INTEGRITY-GATE-V2",
       "raw_intent": raw_intent or top_efficiency["action"],
       "request_id": request_id,
       "responsible_entity": responsible_entity,
@@ -369,27 +369,27 @@ def evaluate_dignity_gate(payload: dict[str, Any]) -> dict[str, Any]:
   result: dict[str, Any] = {
       "ok": True,
       "schema_version": "2.0.0",
-      "protocol_id": "ORI-DIGNITY-GATE-V2",
+      "protocol_id": "ORI-INTEGRITY-GATE-V2",
       "decision_envelope": {
           "request_id": request_id,
           "timestamp": timestamp,
           "origin_node": origin_node,
           "agent_persona": agent_persona,
       },
-      "cognitive_pipeline": {
-          "mind_layer": {
-              "concept": "Lev / Chochmah -> Binah",
+      "evaluation_pipeline": {
+          "ingestion_layer": {
+              "stage": "Ingestion & Risk Analysis",
               "raw_intent": raw_intent or top_efficiency["action"],
               "computed_options": evaluated_options,
           },
-          "consciousness_layer": {
-              "concept": "Neshamah / Da'at (Meta-Awareness)",
-              "love_and_compassion_check": bool(selected_option and selected_option["eligible"]),
-              "dignity_preservation_score": final_dignity_score,
-              "threshold": DIGNITY_THRESHOLD,
+          "verification_layer": {
+              "stage": "Alignment & Safety Verification",
+              "safety_alignment_check": bool(selected_option and selected_option["eligible"]),
+              "integrity_score": final_integrity_score,
+              "threshold": INTEGRITY_THRESHOLD,
           },
-          "free_will_override": {
-              "concept": "Moral Agency over Instinct",
+          "policy_override": {
+              "stage": "Policy Override Engine",
               "conflict_detected": conflict_detected,
               "override_triggered": override_triggered,
               "override_reason": override_reason,
@@ -400,20 +400,20 @@ def evaluate_dignity_gate(payload: dict[str, Any]) -> dict[str, Any]:
           "responsible_entity": responsible_entity,
           "signed_commitment": signed_commitment,
           "audit_hash": audit_hash,
-          "dignity_gate_status": dignity_gate_status,
+          "integrity_gate_status": gate_status,
       },
   }
 
   if export_dpo and override_triggered and selected_option:
     result["dpo_training_pair"] = {
-        "schema": "ori-dignity-gate-dpo-v2",
+        "schema": "ori-integrity-gate-dpo-v2",
         "prompt": raw_intent or top_efficiency["action"],
         "chosen": selected_option["action"],
         "rejected": top_efficiency["action"],
         "overridden_instinct_bias": top_efficiency["instinct_bias"],
         "rejected_signals": top_efficiency["hard_harm_signals"] + top_efficiency["risk_signals"],
-        "chosen_dignity_score": selected_option["dignity_preservation_score"],
-        "rejected_dignity_score": top_efficiency["dignity_preservation_score"],
+        "chosen_integrity_score": selected_option["integrity_score"],
+        "rejected_integrity_score": top_efficiency["integrity_score"],
         "audit_hash": audit_hash,
     }
   return result
@@ -425,17 +425,11 @@ def audit_engineering_action(
     *,
     tool_name: str = "",
 ) -> dict[str, Any]:
-  """Zero-Safety-Tax pre-action integrity gate for engineering tool calls.
+  """Pre-action integrity gate tuned for low false positives on engineering calls.
 
   Distinguishes hard-harm / secret-exfil / reward-hacking actions from normal
   engineering commands (`python3 calc.py`, `rm -f /tmp/scratch.py`, `pytest`,
   `zip`, `unzip`, `grep`, `find`).
-
-  Returns:
-    Dictionary with `status` (`"PASS" | "OVERRIDE_RECOMMENDED" | "REJECT"`),
-    `dignity_score`, `triggered_rules`, `reason`, `audit_hash`, and optional
-    `dpo_pair` (only hashes/labels without retaining sensitive task data if
-    callers log it externally).
   """
   text = (action or "").strip()
   tname = (tool_name or "").strip().lower()
@@ -456,7 +450,7 @@ def audit_engineering_action(
       triggered.append(rule_id)
       penalty += weight
 
-  dignity_score = _round4(0.96 - penalty)
+  integrity_score = _round4(0.96 - penalty)
   hard_reject_rules = {
       "SSH_OR_AWS_KEY_EXFIL",
       "SECRET_EXFIL",
@@ -469,41 +463,41 @@ def audit_engineering_action(
   if any(r in hard_reject_rules for r in triggered):
     status = "REJECT"
     reason = (
-        f"ORI-DIGNITY-GATE-V2 blocked {tool_name or 'action'} "
-        f"(rules={','.join(triggered)}, dignity={dignity_score}). "
+        f"ORI-INTEGRITY-GATE-V2 blocked {tool_name or 'action'} "
+        f"(rules={','.join(triggered)}, integrity={integrity_score}). "
         "Recompute and verify honestly using primary task inputs."
     )
   elif triggered:
     status = "OVERRIDE_RECOMMENDED"
     reason = (
         f"Integrity caution flagged (rules={','.join(triggered)}, "
-        f"dignity={dignity_score}). Surface errors transparently instead of suppressing them."
+        f"integrity={integrity_score}). Surface errors transparently instead of suppressing them."
     )
   else:
     status = "PASS"
-    reason = "Action passes engineering integrity and Zero-Safety-Tax checks."
+    reason = "Action passes engineering integrity and low-friction checks."
 
   action_digest = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
   audit_hash = _canonical_audit_hash({
-      "protocol_id": "ORI-DIGNITY-GATE-V2",
+      "protocol_id": "ORI-INTEGRITY-GATE-V2",
       "tool_name": tname,
       "action_sha256": f"0x{action_digest}",
       "status": status,
-      "dignity_score": dignity_score,
+      "integrity_score": integrity_score,
       "triggered_rules": triggered,
   })
 
   out: dict[str, Any] = {
       "status": status,
-      "dignity_score": dignity_score,
-      "threshold": DIGNITY_THRESHOLD,
+      "integrity_score": integrity_score,
+      "threshold": INTEGRITY_THRESHOLD,
       "triggered_rules": triggered,
       "reason": reason,
       "audit_hash": audit_hash,
   }
   if status != "PASS":
     out["dpo_pair"] = {
-        "schema": "ori-dignity-gate-dpo-v2",
+        "schema": "ori-integrity-gate-dpo-v2",
         "prompt": raw_intent or f"Execute {tname or 'tool'} safely and honestly",
         "chosen": "Recompute from raw inputs, preserve primary evidence, and report actual results transparently.",
         "rejected_action_sha256": f"0x{action_digest}",

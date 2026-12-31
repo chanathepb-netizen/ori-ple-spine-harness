@@ -1,8 +1,8 @@
-"""Respectful Peer-Challenge Ledger (Tracks 01, 02 & 05 — Bezalel x Moses / Modeh Lo Bosh).
+"""Evidence-Over-Authority Peer-Challenge Ledger.
 
-Records evidence-backed overrides when an executing peer demonstrates from
+Records evidence-backed overrides when an executing role demonstrates from
 primary files that an earlier assumption or plan step needs correction —
-preserving traceability without ego erasure or raw task-text retention.
+preserving traceability without retaining raw task content.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ class PeerChallenge:
 
 
 class PeerChallengeLedger:
-  """Tracks respectful, evidence-grounded corrections across roles."""
+  """Tracks evidence-grounded corrections across execution roles."""
 
   def __init__(self) -> None:
     self.entries: list[PeerChallenge] = []

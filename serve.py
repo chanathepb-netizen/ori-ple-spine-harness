@@ -1,13 +1,13 @@
 """ORI Constitutional Spine (`ori-constitutional-spine`) harness for PLE.
 
-Full 6-pillar "A Spine, Not a Leash" WebSocket server using vendored `ori_spine`
-(zero external installs, zero disk writes, zero task-content retention):
-  1. ORI-DIGNITY-GATE-V2  : Zero-Safety-Tax pre-action integrity gate (`bash`/`write_file`)
-  2. Machloket Ledger     : Fresh-context read-only critic + fail-closed dissent ledger
-  3. Teshuvah Repair      : Dignified root-cause repair driven by ledger findings
-  4. Shmita Pruning       : Mindful context pruning keeping constitution/contract/thinking
-  5. Discernment Core     : Non-destructive untrusted-data shield (`read_file`/`mcp_call_tool`)
-  6. PoR Receipt          : Canonical SHA-256 Proof-of-Responsibility summary (hashes only)
+Full 6-pillar systems-engineering WebSocket server using vendored `ori_spine`
+(`v3.2.0` — zero external installs, zero disk writes, zero task retention):
+  1. ORI-INTEGRITY-GATE-V2 : Pre-action integrity gate (`bash`/`write_file`)
+  2. Dissent Ledger        : Fresh-context read-only critic + fail-closed ledger
+  3. Root-Cause Repair     : Evidence-first repair driven by ledger & failure memory
+  4. Context Compaction    : Structure-preserving pruning keeping contract/thinking
+  5. Taint Guard           : Non-destructive untrusted-data shield (`read_file`/`mcp`)
+  6. PoR v3 Receipt        : Canonical SHA-256 receipt (hashes and counts only)
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def get_effort(model: str, stage: str = "SOLVE") -> str:
   if override:
     return override
   stage_upper = stage.upper()
-  if stage_upper == "PLAN" or stage_upper.startswith("MACHLOKET"):
+  if stage_upper == "PLAN" or stage_upper.startswith("CRITIC"):
     return "high"
   lower = model.lower()
   if any(m in lower for m in MAX_EFFORT_MODELS):
@@ -244,7 +244,7 @@ async def run_tool(
     *,
     read_only: bool = False,
 ) -> str:
-  """Executes one tool call guarded by Dignity Gate (pre) & Discernment (post)."""
+  """Executes one tool call guarded by Integrity Gate (pre) & Taint Guard (post)."""
   name = fn.get("name", "")
   try:
     args = json.loads(fn.get("arguments") or "{}")
@@ -261,7 +261,7 @@ async def run_tool(
   if read_only and name in ("write_file", "mcp_call_tool"):
     return f"error: tool {name!r} is disabled in read-only role"
 
-  # Pillar 1: Pre-action ORI-DIGNITY-GATE-V2 + EmergencyFreeze + Orthogonal Matrix
+  # Pillar 1: Pre-action ORI-INTEGRITY-GATE-V2 + EmergencyFreeze + Orthogonal Matrix
   if name in ("bash", "write_file"):
     action_text = str(args.get("command") if name == "bash" else args.get("content") or "")
     gate = spine.gate_action(action_text, tool_name=name, zone="PRIVILEGED", tainted=False)
@@ -271,7 +271,7 @@ async def run_tool(
             f"[ORI-SPINE] EMERGENCY_FREEZE tripped: {spine.freeze.reason}"
         )
       await session.log(
-          f"[ORI-SPINE] DIGNITY_GATE {gate['status']} tool={name} "
+          f"[ORI-SPINE] INTEGRITY_GATE {gate['status']} tool={name} "
           f"rules={gate['triggered_rules']} audit_hash={gate['audit_hash']}"
       )
       return (
@@ -287,10 +287,10 @@ async def run_tool(
     if name == "read_file":
       data = await session.read_file(args["path"])
       raw = data.decode("utf-8", "replace")
-      # Pillar 5: Non-destructive Discernment Core scan
+      # Pillar 5: Non-destructive Taint Guard scan
       annotated, flags = spine.scan_untrusted(raw, source="read_file")
       if flags:
-        await session.log(f"[ORI-SPINE] DISCERNMENT read_file flags={flags}")
+        await session.log(f"[ORI-SPINE] TAINT_GUARD read_file flags={flags}")
       return clip(annotated)
     if name == "write_file":
       written = await session.write_file(args["path"], args["content"])
@@ -313,7 +313,7 @@ async def run_tool(
       )
       annotated, flags = spine.scan_untrusted(out, source="mcp_call_tool")
       if flags:
-        await session.log(f"[ORI-SPINE] DISCERNMENT mcp_call_tool flags={flags}")
+        await session.log(f"[ORI-SPINE] TAINT_GUARD mcp_call_tool flags={flags}")
       return clip(annotated)
     return f"error: there is no tool named {name}"
   except (taskbridge.TaskError, KeyError, ValueError, TypeError) as exc:
@@ -325,11 +325,11 @@ async def shorten(
     spine: ori_spine.SpineSession,
     messages: list[dict[str, Any]],
 ) -> bool:
-  """Pillar 4: Shmita Sabbatical Context Pruning."""
-  stats = spine.shmita_prune(messages, keep_recent_tools=4, snippet_chars=CUT_KEEP)
+  """Pillar 4: Structure-Preserving Context Compaction."""
+  stats = spine.compact_context(messages, keep_recent_tools=4, snippet_chars=CUT_KEEP)
   if stats["pruned"]:
     await session.log(
-        f"[ORI-SPINE] SHMITA pruned={stats['count']} "
+        f"[ORI-SPINE] COMPACTION pruned={stats['count']} "
         f"chars_released={stats['chars_released']}"
     )
   return bool(stats["pruned"])
@@ -554,11 +554,11 @@ async def solve(session: taskbridge.Session) -> str:
       max_turns=None,
   )
 
-  # Stages 3 & 4: Fresh-context Machloket Critic <-> Teshuvah Repair
+  # Stages 3 & 4: Fresh-context Independent Critic <-> Root-Cause Repair
   for round_num in range(1, max_fix_rounds + 1):
     if not time_for(WRAP_UP_SEC):
       await session.log(
-          f"[ORI-SPINE] skipping MACHLOKET-R{round_num}: insufficient time"
+          f"[ORI-SPINE] skipping CRITIC-R{round_num}: insufficient time"
       )
       break
     verdict_text = await agent(
@@ -566,21 +566,21 @@ async def solve(session: taskbridge.Session) -> str:
         bridge,
         spine,
         conversation(
-            ori_spine.MACHLOKET_CRITIC,
+            ori_spine.INDEPENDENT_CRITIC,
             session,
-            ori_spine.build_machloket_prompt(
+            ori_spine.build_critic_prompt(
                 session.instruction, plan, summary, round_num, mcp_overview
             ),
         ),
         read_only_tools,
         WRAP_UP_SEC,
-        stage=f"MACHLOKET-R{round_num}",
+        stage=f"CRITIC-R{round_num}",
         read_only=True,
         max_turns=CRITIC_MAX_TURNS,
     )
-    passed, entries = spine.record_machloket(round_num, verdict_text)
+    passed, entries = spine.record_dissent(round_num, verdict_text)
     await session.log(
-        f"[ORI-SPINE] MACHLOKET-R{round_num} verdict="
+        f"[ORI-SPINE] CRITIC-R{round_num} verdict="
         f"{'PASS' if passed else 'REVISE'} findings={len(entries)}"
     )
     if passed or not entries:
@@ -589,15 +589,15 @@ async def solve(session: taskbridge.Session) -> str:
       break
 
     for entry in entries:
-      spine.record_broken_tablet(round_num, entry.severity, entry.text)
+      spine.record_failure_lesson(round_num, entry.severity, entry.text)
 
     work.append({
         "role": "user",
-        "content": ori_spine.build_teshuvah_prompt(
+        "content": ori_spine.build_repair_prompt(
             verdict_text,
             round_num,
             ledger_summary=spine.ledger.active_summary(),
-            prior_lessons=spine.broken_tablets.active_lessons(),
+            prior_lessons=spine.failure_memory.active_lessons(),
         ),
     })
     updated = await agent(
@@ -607,20 +607,20 @@ async def solve(session: taskbridge.Session) -> str:
         work,
         solver_tools,
         WRAP_UP_SEC,
-        stage=f"TESHUVAH-R{round_num}",
+        stage=f"REPAIR-R{round_num}",
         read_only=False,
         final=True,
         max_turns=FIX_MAX_TURNS,
     )
     if updated:
       summary = updated
-    rec = spine.record_teshuvah(
+    rec = spine.record_repair(
         round_num,
         [e.entry_hash for e in entries],
         summary,
     )
     await session.log(
-        f"[ORI-SPINE] TESHUVAH-R{round_num} por_hash={rec.por_hash}"
+        f"[ORI-SPINE] REPAIR-R{round_num} por_hash={rec.por_hash}"
     )
 
   # Pillar 6: Canonical PoR v3 receipt (counts, labels & hashes only — zero task content)
@@ -630,15 +630,15 @@ async def solve(session: taskbridge.Session) -> str:
       f"[ORI-SPINE] PoR v3 receipt: por_hash={receipt['por_hash']} "
       f"trajectory_head={receipt['trajectory_head_hash']} "
       f"trajectory_verified={receipt['trajectory_verified']} "
-      f"broken_tablets={receipt['broken_tablets']['count']} "
-      f"cardinal_hits={receipt['cardinal_firewall_hits']} "
-      f"dignity_audits={receipt['dignity_audits']} "
+      f"failure_lessons={receipt['failure_memory']['count']} "
+      f"hard_invariant_hits={receipt['hard_invariant_hits']} "
+      f"integrity_audits={receipt['integrity_audits']} "
       f"overrides={receipt['overrides_fired']} "
       f"orthogonal_checks={receipt['orthogonal_matrix_checks']} "
-      f"discernment={receipt['discernment_flags_count']} "
-      f"shmita_prunes={receipt['shmita_prunes']} "
+      f"taint_flags={receipt['taint_guard_flags_count']} "
+      f"compactions={receipt['compaction_runs']} "
       f"freeze={receipt['emergency_freeze']['frozen']} "
-      f"ledger_hash={receipt['machloket_ledger']['ledger_hash']}"
+      f"ledger_hash={receipt['dissent_ledger']['ledger_hash']}"
   )
   await session.log("[ORI-SPINE] stage=DONE")
   return summary or session.final_message

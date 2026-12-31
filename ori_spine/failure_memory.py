@@ -1,4 +1,4 @@
-"""Broken-Tablets Failure Memory Archive (Track 05 — Shivrei Luchot).
+"""Append-Only Failure Memory Archive.
 
 Preserves structured lessons from prior failed rounds rather than hard-purging
 failure history, so iterative repairs never oscillate back to defects already
@@ -20,7 +20,7 @@ def _sha256_hex(payload: Any) -> str:
 
 
 @dataclasses.dataclass
-class BrokenTabletEntry:
+class FailureLessonEntry:
   """One preserved defect record from a failed check or review round."""
 
   round_num: int
@@ -48,11 +48,11 @@ class BrokenTabletEntry:
     }
 
 
-class BrokenTabletsArchive:
+class FailureMemoryArchive:
   """Append-only archive of prior defect lessons to prevent regression loops."""
 
   def __init__(self) -> None:
-    self.entries: list[BrokenTabletEntry] = []
+    self.entries: list[FailureLessonEntry] = []
 
   def record(
       self,
@@ -61,8 +61,8 @@ class BrokenTabletsArchive:
       lesson: str,
       *,
       artifact_hint: str = "",
-  ) -> BrokenTabletEntry:
-    entry = BrokenTabletEntry(
+  ) -> FailureLessonEntry:
+    entry = FailureLessonEntry(
         round_num=int(round_num),
         defect_class=defect_class,
         lesson=(lesson or "").strip()[:300],

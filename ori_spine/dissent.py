@@ -1,7 +1,7 @@
-"""Pillar 2 — Machloket Dissent Ledger & Fail-Closed Verdict Parser.
+"""Adversarial Dissent Ledger & Fail-Closed Verdict Parser.
 
 Preserves minority/adversarial technical objections across review rounds so
-critical engineering defects are never silently dropped or sycophantically
+critical engineering defects are never silently dropped or prematurely
 overruled.
 """
 
@@ -27,7 +27,7 @@ def _sha256_hex(payload: Any) -> str:
 
 
 def parse_verdict(text: str) -> tuple[bool, str]:
-  """Parses a Machloket critic reply into `(passed, cleaned_text)`.
+  """Parses an independent critic reply into `(passed, cleaned_text)`.
 
   Fail-closed: never returns `True` if `[CRITICAL]` or `[MAJOR]` tags appear
   or if the final explicit `VERDICT:` is `REVISE`/`FAIL`. Empty text returns
@@ -54,7 +54,7 @@ def parse_verdict(text: str) -> tuple[bool, str]:
 
 @dataclasses.dataclass
 class DissentEntry:
-  """One recorded technical objection inside the Machloket Dissent Ledger."""
+  """One recorded technical objection inside the Dissent Ledger."""
 
   round_num: int
   index: int
@@ -83,7 +83,7 @@ class DissentEntry:
     }
 
 
-class MachloketLedger:
+class DissentLedger:
   """Tracks adversarial review rounds and preserves unresolved dissents."""
 
   def __init__(self) -> None:
@@ -93,7 +93,7 @@ class MachloketLedger:
   def record_review(
       self, round_num: int, critic_text: str
   ) -> tuple[bool, list[DissentEntry]]:
-    """Parses and records one Machloket review round."""
+    """Parses and records one independent review round."""
     passed, cleaned = parse_verdict(critic_text)
     round_entries: list[DissentEntry] = []
 
@@ -130,7 +130,7 @@ class MachloketLedger:
     })
     return passed, round_entries
 
-  def mark_resolved(self, round_num: int, note: str = "Addressed in Teshuvah") -> int:
+  def mark_resolved(self, round_num: int, note: str = "Addressed in Repair") -> int:
     """Marks all open dissent entries from `round_num` as resolved."""
     updated = 0
     for entry in self.entries:
@@ -144,11 +144,11 @@ class MachloketLedger:
     return [e for e in self.entries if e.status == "OPEN"]
 
   def active_summary(self) -> str:
-    """Returns a concise summary of open dissents for Teshuvah / Shmita."""
+    """Returns a concise summary of open dissents for Repair / Compaction."""
     opens = self.open_entries()
     if not opens:
-      return "Machloket Ledger: no open dissent findings."
-    lines = [f"Machloket Ledger ({len(opens)} open finding(s)):"]
+      return "Dissent Ledger: no open dissent findings."
+    lines = [f"Dissent Ledger ({len(opens)} open finding(s)):"]
     for e in opens:
       lines.append(f"- R{e.round_num}.{e.index} [{e.severity}] {e.text}")
     return "\n".join(lines)

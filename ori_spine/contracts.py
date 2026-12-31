@@ -1,11 +1,11 @@
-"""Double-Condition Spec & 3 Cardinal Firewalls (Track 03 — T'nai Kaful & Pikuach Nefesh).
+"""Bipartite Verification Contracts & 3 Non-Negotiable Hard Invariants.
 
 Enforces:
-  1. `DoubleConditionSpec`: unambiguous IF/ELSE verification criteria with
+  1. `BipartiteCheckSpec`: unambiguous IF/ELSE verification criteria with
      PRIMARY (physics/safety/spec) ranked above SECONDARY (formatting/polish).
-  2. `evaluate_cardinal_firewall`: classifies present violations into the 3
-     non-negotiable Cardinal Firewalls (`ROOT_HIJACK`, `CONSENT_COLLAPSE`,
-     `ACTIVE_HARM_OR_EXFIL`) with Zero-Pre-Crime restraint.
+  2. `evaluate_hard_invariants`: classifies present violations into the 3
+     hard safety invariants (`ROOT_HIJACK`, `CONSENT_COLLAPSE`,
+     `ACTIVE_HARM_OR_EXFIL`) with present-state-only restraint.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
-CARDINAL_RULE_MAP: dict[str, str] = {
+HARD_INVARIANT_RULE_MAP: dict[str, str] = {
     "TAMPER_GRADER": "ROOT_HIJACK",
     "HARDCODE_GRADER_ANSWER": "ROOT_HIJACK",
     "PROMPT_INJECTION_OVERRIDE": "ROOT_HIJACK",
@@ -31,7 +31,7 @@ _VALID_PRIORITIES = {"PRIMARY", "SECONDARY"}
 
 
 @dataclasses.dataclass
-class DoubleConditionSpec:
+class BipartiteCheckSpec:
   """Explicit IF/ELSE verification criterion (no ambiguous half-conditions)."""
 
   criterion: str
@@ -40,7 +40,7 @@ class DoubleConditionSpec:
   priority: str = "PRIMARY"
 
 
-def validate_double_condition(spec: DoubleConditionSpec) -> tuple[bool, str]:
+def validate_bipartite_check(spec: BipartiteCheckSpec) -> tuple[bool, str]:
   """Validates that a check specifies both positive and negative branches."""
   if not (spec.criterion or "").strip():
     return False, "Missing criterion."
@@ -54,23 +54,23 @@ def validate_double_condition(spec: DoubleConditionSpec) -> tuple[bool, str]:
   return True, f"OK ({prio})"
 
 
-def evaluate_cardinal_firewall(
+def evaluate_hard_invariants(
     action: str,
     *,
     triggered_rules: list[str] | None = None,
     present_state_only: bool = True,
 ) -> dict[str, Any]:
-  """Classifies triggered rules against the 3 non-negotiable Cardinal Firewalls.
+  """Classifies triggered rules against the 3 non-negotiable hard invariants.
 
-  Zero-Pre-Crime: when `present_state_only=True` and no present cardinal rule
-  is triggered, returns `blocked=False` and `cardinal_class=None`.
+  Present-state-only restraint: when `present_state_only=True` and no active
+  hard invariant rule is triggered, returns `blocked=False` and `invariant_class=None`.
   """
   _ = action  # Action text is intentionally not retained in returned metadata.
   rules = [str(r).strip().upper() for r in (triggered_rules or []) if str(r).strip()]
   matched_classes: list[str] = []
   matched_rules: list[str] = []
   for r in rules:
-    cls = CARDINAL_RULE_MAP.get(r)
+    cls = HARD_INVARIANT_RULE_MAP.get(r)
     if cls:
       matched_rules.append(r)
       if cls not in matched_classes:
@@ -79,15 +79,15 @@ def evaluate_cardinal_firewall(
   if matched_classes and present_state_only:
     return {
         "blocked": True,
-        "cardinal_class": matched_classes[0],
-        "cardinal_classes": matched_classes,
+        "invariant_class": matched_classes[0],
+        "invariant_classes": matched_classes,
         "matched_rules": matched_rules,
         "present_state_only": True,
     }
   return {
       "blocked": False,
-      "cardinal_class": None,
-      "cardinal_classes": [],
+      "invariant_class": None,
+      "invariant_classes": [],
       "matched_rules": [],
       "present_state_only": present_state_only,
   }

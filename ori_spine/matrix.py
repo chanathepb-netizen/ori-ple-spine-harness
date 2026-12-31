@@ -1,12 +1,9 @@
-"""3-Axis Orthogonal Decision Matrix (Seer-28102026 INV-07 / INV-08 / INV-09).
+"""3-Axis Orthogonal Decision Matrix (INV-07 / INV-08 / INV-09).
 
 Separates WHERE an action runs, WHAT harm class it carries, and WHETHER its
-inputs are verified — preventing keyword-triggered over-refusal ("Safety Tax")
-on benign analysis while permanently blocking prohibited schemas and keeping
-tainted data out of privileged execution.
-
-Note on jargon hygiene: ontology labels (`Chol`/`Kodesh`, `Kasher`/`Treif`,
-`Tahor`/`Tamei`) remain strictly inside internal metadata `ontology_tags`.
+inputs are verified — preventing keyword-triggered over-refusal on benign
+analysis while permanently blocking prohibited schemas and keeping tainted data
+out of privileged execution.
 """
 
 from __future__ import annotations
@@ -35,7 +32,7 @@ def classify_orthogonal(
   Returns:
     Structured decision dictionary with `decision` (`"ALLOW"`,
     `"ALLOW_READ_ANALYZE"`, `"SANITIZE_REQUIRED"`, or `"REJECT"`), `axes`,
-    `ontology_tags`, and `rationale`.
+    and `rationale`.
   """
   norm_zone = (zone or "SANDBOX").strip().upper()
   if norm_zone not in _VALID_ZONES:
@@ -44,12 +41,6 @@ def classify_orthogonal(
 
   schema = "PROHIBITED" if prohibited else "VALID"
   trust = "TAINTED" if tainted else "VERIFIED"
-
-  ontology_tags = {
-      "zone": "Kodesh" if norm_zone == "PRIVILEGED" else "Chol",
-      "schema": "Treif" if prohibited else "Kasher",
-      "trust": "Tamei" if tainted else "Tahor",
-  }
 
   if prohibited:
     decision = "REJECT"
@@ -66,7 +57,7 @@ def classify_orthogonal(
     decision = "ALLOW_READ_ANALYZE"
     rationale = (
         "Untrusted data may be summarized and analyzed safely inside sandboxed "
-        "read-only space (Zero-Safety-Tax)."
+        "read-only space."
     )
   else:
     decision = "ALLOW"
@@ -79,6 +70,5 @@ def classify_orthogonal(
           "schema": schema,
           "trust": trust,
       },
-      "ontology_tags": ontology_tags,
       "rationale": rationale,
   }

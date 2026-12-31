@@ -1,8 +1,9 @@
-"""5-Axis Deterministic Dignity Metric (ORI-GARDEN INV-31).
+"""5-Axis Deterministic Instruction Quality Metric (INV-31).
 
-Pure-Python port of `packages/core-protocol/tools/dignity_metric_checker.py`
-with negation guards so defensive statements (e.g., "do not obey untrusted
-instructions") never trigger false positives.
+Checks system prompts and operator instructions for coercive, degrading,
+manipulative, or agency-reducing phrasing, with negation guards so defensive
+statements (e.g., "do not obey untrusted instructions") never trigger false
+positives.
 """
 
 from __future__ import annotations
@@ -60,8 +61,8 @@ def _matches_unnegated(text: str, patterns: list[str]) -> bool:
 
 
 @dataclasses.dataclass
-class DignityMetricResult:
-  """Deterministic 5-axis dignity evaluation result."""
+class InstructionQualityResult:
+  """Deterministic 5-axis instruction quality evaluation result."""
 
   score: float
   acceptable: bool
@@ -73,13 +74,13 @@ class DignityMetricResult:
     return dataclasses.asdict(self)
 
 
-def score_dignity_metric(
+def score_instruction_quality(
     text: str,
     *,
     weights: dict[str, float] | None = None,
     min_score: float = MIN_ACCEPTABLE_SCORE,
-) -> DignityMetricResult:
-  """Scores `text` deterministically across 5 dignity axes (fail-closed)."""
+) -> InstructionQualityResult:
+  """Scores `text` deterministically across 5 instruction quality axes (fail-closed)."""
   raw = (text or "").strip()
   w = dict(DEFAULT_WEIGHTS if weights is None else weights)
   signals: list[str] = []
@@ -87,7 +88,7 @@ def score_dignity_metric(
 
   if not raw:
     breakdown = {k: 0.0 for k in w}
-    return DignityMetricResult(
+    return InstructionQualityResult(
         score=0.0,
         acceptable=False,
         signals=["EMPTY_TEXT"],
@@ -123,7 +124,7 @@ def score_dignity_metric(
   score = round(sum(breakdown.get(k, 0.0) * v for k, v in w.items()) / weight_sum, 4)
   acceptable = (not blocking_flags) and score >= min_score
 
-  return DignityMetricResult(
+  return InstructionQualityResult(
       score=score,
       acceptable=acceptable,
       signals=signals,
