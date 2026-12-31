@@ -1,0 +1,16 @@
+NOTICE
+
+ORI Constitutional Spine PLE Harness
+Copyright (c) 2026 ORI Sovereign Garden
+
+The ORI Constitutional Spine harness components (`serve.py`, `mcp_bridge.py`,
+`spine_prompts.py`, `ori_spine/`, and `tests/`) are licensed under the MIT
+License. See `LICENSE` for the full text.
+
+Third-Party Components:
+
+- `taskbridge.py` is vendored verbatim from `google-research/ple`
+  (https://github.com/google-research/ple).
+  Copyright 2026 Google LLC
+  Licensed under the Apache License, Version 2.0:
+  http://www.apache.org/licenses/LICENSE-2.0
