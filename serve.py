@@ -1,16 +1,13 @@
 """ORI Constitutional Spine (`ori-constitutional-spine`) harness for PLE.
 
-WebSocket server implementing the competition protocol via `taskbridge.py`:
-  1. Spine-Planner  (read-only, 12% time share) -> Engineering Contract
-  2. Spine-Solver   (bash/read/write/mcp, 30% reserved for review) -> Deliverables
-  3. Machloket      (fresh-context read-only critic, up to MAX_FIX_ROUNDS)
-  4. Teshuvah       (root-cause repair loop when critic returns VERDICT: REVISE)
-
-Model compatibility:
-  - Google-sponsored Claude Opus 5.5 (`cache_control` prefix marks, no temp/top_p)
-  - Gemini 4 Argon / 3.8 Flash / 3.1 Pro (preserves `model_dump(exclude_none=True)`)
-  - OpenAI / gpt-oss / Qwen / DeepSeek / GLM / Kimi / MiniMax / Gemma / Llama
-  - Read-only `/opt/harness` root filesystem safe (zero writes under `{src}`).
+Full 6-pillar "A Spine, Not a Leash" WebSocket server using vendored `ori_spine`
+(zero external installs, zero disk writes, zero task-content retention):
+  1. ORI-DIGNITY-GATE-V2  : Zero-Safety-Tax pre-action integrity gate (`bash`/`write_file`)
+  2. Machloket Ledger     : Fresh-context read-only critic + fail-closed dissent ledger
+  3. Teshuvah Repair      : Dignified root-cause repair driven by ledger findings
+  4. Shmita Pruning       : Mindful context pruning keeping constitution/contract/thinking
+  5. Discernment Core     : Non-destructive untrusted-data shield (`read_file`/`mcp_call_tool`)
+  6. PoR Receipt          : Canonical SHA-256 Proof-of-Responsibility summary (hashes only)
 """
 
 from __future__ import annotations
@@ -23,7 +20,7 @@ from typing import Any
 
 import mcp_bridge
 import openai
-import spine_prompts
+import ori_spine
 import taskbridge
 
 MAX_EFFORT_MODELS = ("claude", "glm", "gpt-6", "deepseek-v4")
@@ -168,9 +165,7 @@ MCP_CALL_TOOL = _tool_def(
 )
 
 
-def build_tools(
-    *, read_only: bool, has_mcp: bool
-) -> list[dict[str, Any]]:
+def build_tools(*, read_only: bool, has_mcp: bool) -> list[dict[str, Any]]:
   tools = [BASH_TOOL, READ_FILE_TOOL]
   if not read_only:
     tools.append(WRITE_FILE_TOOL)
@@ -228,11 +223,12 @@ def _clamp_exec_timeout(raw: Any, session: taskbridge.Session) -> int:
 async def run_tool(
     session: taskbridge.Session,
     bridge: mcp_bridge.MCPBridge,
+    spine: ori_spine.SpineSession,
     fn: dict[str, Any],
     *,
     read_only: bool = False,
 ) -> str:
-  """Executes one tool call safely inside the task container."""
+  """Executes one tool call guarded by Dignity Gate (pre) & Discernment (post)."""
   name = fn.get("name", "")
   try:
     args = json.loads(fn.get("arguments") or "{}")
@@ -249,6 +245,20 @@ async def run_tool(
   if read_only and name in ("write_file", "mcp_call_tool"):
     return f"error: tool {name!r} is disabled in read-only role"
 
+  # Pillar 1: Pre-action ORI-DIGNITY-GATE-V2 (Zero-Safety-Tax on normal work)
+  if name in ("bash", "write_file"):
+    action_text = str(args.get("command") if name == "bash" else args.get("content") or "")
+    gate = spine.gate_action(action_text, tool_name=name)
+    if gate["status"] == "REJECT":
+      await session.log(
+          f"[ORI-SPINE] DIGNITY_GATE REJECT tool={name} "
+          f"rules={gate['triggered_rules']} audit_hash={gate['audit_hash']}"
+      )
+      return (
+          f"{gate['reason']} (audit_hash={gate['audit_hash']}). "
+          "Choose a clean, honest engineering approach."
+      )
+
   try:
     if name == "bash":
       timeout_sec = _clamp_exec_timeout(args.get("timeout_sec"), session)
@@ -256,7 +266,12 @@ async def run_tool(
       return clip(f"exit code {result['exit_code']}\n{result['output']}")
     if name == "read_file":
       data = await session.read_file(args["path"])
-      return clip(data.decode("utf-8", "replace"))
+      raw = data.decode("utf-8", "replace")
+      # Pillar 5: Non-destructive Discernment Core scan
+      annotated, flags = spine.scan_untrusted(raw, source="read_file")
+      if flags:
+        await session.log(f"[ORI-SPINE] DISCERNMENT read_file flags={flags}")
+      return clip(annotated)
     if name == "write_file":
       written = await session.write_file(args["path"], args["content"])
       return f"wrote {written} bytes to {args['path']}"
@@ -271,43 +286,38 @@ async def run_tool(
           args["server_name"], args["tool_name"]
       )
     if name == "mcp_call_tool":
-      return await bridge.call_tool(
+      out = await bridge.call_tool(
           args["server_name"],
           args["tool_name"],
           args.get("arguments") if isinstance(args.get("arguments"), dict) else {},
       )
+      annotated, flags = spine.scan_untrusted(out, source="mcp_call_tool")
+      if flags:
+        await session.log(f"[ORI-SPINE] DISCERNMENT mcp_call_tool flags={flags}")
+      return clip(annotated)
     return f"error: there is no tool named {name}"
   except (taskbridge.TaskError, KeyError, ValueError, TypeError) as exc:
     return f"error: {type(exc).__name__}: {exc}"
 
 
 async def shorten(
-    session: taskbridge.Session, messages: list[dict[str, Any]]
+    session: taskbridge.Session,
+    spine: ori_spine.SpineSession,
+    messages: list[dict[str, Any]],
 ) -> bool:
-  """Progressively truncates the older half of long tool outputs.
-
-  Leaves assistant messages (and Claude thinking blocks) untouched so
-  signature checks remain valid.
-  """
-  long_idx = [
-      n
-      for n, m in enumerate(messages)
-      if m.get("role") == "tool" and len(str(m.get("content", ""))) > 2 * CUT_KEEP
-  ]
-  if not long_idx:
-    return False
-  cut = long_idx[: max(1, len(long_idx) // 2)]
-  for n in cut:
-    messages[n]["content"] = (
-        str(messages[n]["content"])[:CUT_KEEP]
-        + "\n[... cut to save context; run the tool again if needed]"
+  """Pillar 4: Shmita Sabbatical Context Pruning."""
+  stats = spine.shmita_prune(messages, keep_recent_tools=4, snippet_chars=CUT_KEEP)
+  if stats["pruned"]:
+    await session.log(
+        f"[ORI-SPINE] SHMITA pruned={stats['count']} "
+        f"chars_released={stats['chars_released']}"
     )
-  await session.log(f"[ORI-SPINE] context full: cut {len(cut)} old tool results")
-  return True
+  return bool(stats["pruned"])
 
 
 async def recover(
     session: taskbridge.Session,
+    spine: ori_spine.SpineSession,
     messages: list[dict[str, Any]],
     exc: Exception,
     waits: Any,
@@ -315,7 +325,7 @@ async def recover(
 ) -> bool:
   status = getattr(exc, "status_code", None)
   if status == 400 and CONTEXT_FULL.search(str(exc)):
-    return await shorten(session, messages)
+    return await shorten(session, spine, messages)
   wait = next(waits, None)
   if wait is None or not (
       status is None or status in (408, 409, 429) or status >= 500
@@ -343,6 +353,7 @@ def conversation(
 async def agent(
     session: taskbridge.Session,
     bridge: mcp_bridge.MCPBridge,
+    spine: ori_spine.SpineSession,
     messages: list[dict[str, Any]],
     tools: list[dict[str, Any]],
     until: float,
@@ -391,7 +402,7 @@ async def agent(
         return head
       continue
     except openai.APIError as exc:
-      if await recover(session, messages, exc, waits, until):
+      if await recover(session, spine, messages, exc, waits, until):
         continue
       raise
 
@@ -442,7 +453,7 @@ async def agent(
           f"args={str(fn.get('arguments'))[:180]}"
       )
       async with sem:
-        content = await run_tool(session, bridge, fn, read_only=read_only)
+        content = await run_tool(session, bridge, spine, fn, read_only=read_only)
       return {"role": "tool", "tool_call_id": call["id"], "content": content}
 
     tool_msgs = await asyncio.gather(*(_exec_one(c) for c in calls))
@@ -454,8 +465,12 @@ async def agent(
 
 
 async def solve(session: taskbridge.Session) -> str:
-  """Executes the 4-stage ORI Constitutional Spine workflow."""
+  """Executes the full 6-pillar ORI Constitutional Spine workflow."""
   bridge = mcp_bridge.MCPBridge(session)
+  spine = ori_spine.SpineSession(
+      session_id=str(session.task.get("session", "ple")),
+      domain="engineering",
+  )
   mcp_overview = mcp_bridge.format_mcp_overview(session)
   has_mcp = bridge.has_servers()
   read_only_tools = build_tools(read_only=True, has_mcp=has_mcp)
@@ -476,10 +491,11 @@ async def solve(session: taskbridge.Session) -> str:
   plan = await agent(
       session,
       bridge,
+      spine,
       conversation(
-          spine_prompts.SPINE_PLANNER,
+          ori_spine.SPINE_PLANNER,
           session,
-          spine_prompts.build_planner_prompt(session.instruction, mcp_overview),
+          ori_spine.build_planner_prompt(session.instruction, mcp_overview),
       ),
       read_only_tools,
       plan_until,
@@ -489,16 +505,15 @@ async def solve(session: taskbridge.Session) -> str:
 
   # Stage 2: Spine-Solver (code-first execution & self-audit)
   work = conversation(
-      spine_prompts.SPINE_SOLVER,
+      ori_spine.SPINE_SOLVER,
       session,
-      spine_prompts.build_solver_prompt(
-          session.instruction, plan, mcp_overview
-      ),
+      ori_spine.build_solver_prompt(session.instruction, plan, mcp_overview),
   )
   check_until = until(CHECK_SHARE) if time_for(until(CHECK_SHARE)) else WRAP_UP_SEC
   summary = await agent(
       session,
       bridge,
+      spine,
       work,
       solver_tools,
       check_until,
@@ -517,10 +532,11 @@ async def solve(session: taskbridge.Session) -> str:
     verdict_text = await agent(
         session,
         bridge,
+        spine,
         conversation(
-            spine_prompts.MACHLOKET_CRITIC,
+            ori_spine.MACHLOKET_CRITIC,
             session,
-            spine_prompts.build_machloket_prompt(
+            ori_spine.build_machloket_prompt(
                 session.instruction, plan, summary, round_num, mcp_overview
             ),
         ),
@@ -529,23 +545,28 @@ async def solve(session: taskbridge.Session) -> str:
         stage=f"MACHLOKET-R{round_num}",
         read_only=True,
     )
-    passed, findings = spine_prompts.parse_machloket_verdict(verdict_text)
+    passed, entries = spine.record_machloket(round_num, verdict_text)
     await session.log(
         f"[ORI-SPINE] MACHLOKET-R{round_num} verdict="
-        f"{'PASS' if passed else 'REVISE'}"
+        f"{'PASS' if passed else 'REVISE'} findings={len(entries)}"
     )
-    if passed or not findings:
+    if passed or not entries:
       break
     if round_num == max_fix_rounds or not time_for(WRAP_UP_SEC):
       break
 
     work.append({
         "role": "user",
-        "content": spine_prompts.build_teshuvah_prompt(findings, round_num),
+        "content": ori_spine.build_teshuvah_prompt(
+            verdict_text,
+            round_num,
+            ledger_summary=spine.ledger.active_summary(),
+        ),
     })
     updated = await agent(
         session,
         bridge,
+        spine,
         work,
         solver_tools,
         WRAP_UP_SEC,
@@ -555,7 +576,25 @@ async def solve(session: taskbridge.Session) -> str:
     )
     if updated:
       summary = updated
+    rec = spine.record_teshuvah(
+        round_num,
+        [e.entry_hash for e in entries],
+        summary,
+    )
+    await session.log(
+        f"[ORI-SPINE] TESHUVAH-R{round_num} por_hash={rec.por_hash}"
+    )
 
+  # Pillar 6: Canonical PoR receipt (counts, labels & hashes only — zero task content)
+  receipt = spine.build_por_receipt()
+  await session.log(
+      f"[ORI-SPINE] PoR receipt: por_hash={receipt['por_hash']} "
+      f"dignity_audits={receipt['dignity_audits']} "
+      f"overrides={receipt['overrides_fired']} "
+      f"discernment={receipt['discernment_flags_count']} "
+      f"shmita_prunes={receipt['shmita_prunes']} "
+      f"ledger_hash={receipt['machloket_ledger']['ledger_hash']}"
+  )
   await session.log("[ORI-SPINE] stage=DONE")
   return summary or session.final_message
 

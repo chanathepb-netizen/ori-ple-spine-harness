@@ -1,40 +1,37 @@
 # ORI Constitutional Spine (`ori-constitutional-spine`) — PLE Agent Harness
 
-Open-source physical-engineering agent harness built for **Google — Agent Harness on Physical-Engineering's Last Exam (`PLE`)** following the ***"A Spine, Not a Leash"*** architecture.
+Open-source **6-pillar** physical-engineering agent harness built for **Google — Agent Harness on Physical-Engineering's Last Exam (`PLE`)** following ORI's ***"A Spine, Not a Leash"*** architecture.
 
-## 4-Stage Principled Engineering Loop
+Vendors the standalone, zero-dependency, MIT-licensed core library [`../ori-constitutional-spine/`](../ori-constitutional-spine/) under [`ori_spine/`](./ori_spine/) so PLE's isolated container requires zero extra installs.
+
+## The 6 Integrated Pillars
+
+1. **`ORI-DIGNITY-GATE-V2` (Pre-Action Integrity Gate):** Zero-Safety-Tax check before `bash` / `write_file` — blocks secret exfil, `curl | sh`, grader tampering, and mock receipt fabrication while passing normal engineering commands (`python3`, `pytest`, `zip`, `rm -f /tmp/...`) with zero friction.
+2. **`Machloket` Dissent Ledger:** Fresh-context, read-only adversarial critic (`up to 3 rounds`) logging `[CRITICAL]/[MAJOR]/[MINOR]` objections with SHA-256 `entry_hash` / `ledger_hash` and fail-closed `parse_verdict()`.
+3. **`Teshuvah` Repair Loop:** Dignified, evidence-first root-cause repair fed by the active `MachloketLedger` summary, recording a `TeshuvahRecord` `por_hash` per round.
+4. **`Shmita` Context Pruning:** Mindfully releases stale bulky tool outputs on context overflow while protecting the constitution, contract, recent tools, Claude thinking blocks, and Gemini thought signatures.
+5. **`Discernment Core`:** Non-destructive indirect prompt-injection tagging on `read_file` and `mcp_call_tool` (adds warning banner only; never deletes engineering data).
+6. **Canonical `PoR` Receipt + Compact `MCPBridge`:** Emits a canonical SHA-256 `por_hash` receipt containing **only** counts, rule labels, and hashes (zero task content retained, compliant with PLE Fair Play). `MCPBridge` ([`mcp_bridge.py`](./mcp_bridge.py)) keeps 300+ tool MCP servers compact in memory.
+
+## Architecture Flow
 
 ```
   Task + Files + MCP
          |
          v
-  [1] Spine-Planner (read-only, 12% time share)
-      -> Structured Engineering Contract: exact paths, codes, units, revision diffs
+  [1] Spine-Planner (read-only, 12% time share) -> Engineering Contract
          |
          v
-  [2] Spine-Solver (bash 1..600s + read/write + compact MCPBridge, 30% reserved)
-      -> Code-first physics (Python/SciPy/openpyxl), primary-source reconciliation, self-audit
+  [2] Spine-Solver (Dignity-Gate + Discernment + MCPBridge + Shmita) -> Deliverables
          |
          v
-  [3] Machloket-Critic (fresh zero-sycophancy context, read-only, up to 3 rounds)
-      -> Independent recomputation from raw inputs -> VERDICT: PASS | VERDICT: REVISE
+  [3] Machloket-Critic (fresh read-only context, Ledger) -> VERDICT: PASS | REVISE
          |
          +--> [4] Teshuvah-Repair (root-cause fix + re-audit) --+
          |<-----------------------------------------------------+
-         |
          v
-  Verified Deliverables + Executive Engineering Summary (`done`)
+  PoR Receipt (`por_hash`, hashes only) -> Verified Summary (`done`)
 ```
-
-## Key Engineering Features
-- **Compact `MCPBridge` ([`mcp_bridge.py`](./mcp_bridge.py)):** Wraps `taskbridge.MCPClient` in memory (zero disk writes under read-only `/opt/harness`) with lazy `initialize` + `tools/list` caching and keyword-filtered discovery so 300+ tool MCP servers (`>500 KiB`) never blow out context.
-- **Anti-Sycophancy `Machloket` Covenant ([`spine_prompts.py`](./spine_prompts.py)):** Starts with a fresh conversation containing only the task, contract, and unverified summary — forbidden from issuing `VERDICT: PASS` until independent Python recomputations and file-integrity checks pass.
-- **Provider-Safe Runtime ([`serve.py`](./serve.py)):**
-  - Works across all 13 Google-sponsored models (`google-cloud/claude-opus-5-5` default, `gemini-4-argon`, `gemini-3.8-flash`, `gpt-oss-120b`, etc.).
-  - Marks `cache_control: {"type": "ephemeral"}` on system + newest message for Claude (omitting `temperature`/`top_p` to prevent HTTP 400).
-  - Preserves `message.model_dump(exclude_none=True)` verbatim so Gemini thought signatures and Claude thinking blocks stay intact.
-  - Bounded concurrent tool execution (`Semaphore(6)`, under PLE's 8-request cap) with progressive tool-output compaction on context overflow.
-  - Structured `[ORI-SPINE]` log telemetry and safe `WRAP_UP_SEC` / cancel handling.
 
 ## Local Offline Verification (`$0` API Cost)
 
@@ -47,15 +44,12 @@ uv pip install --python .venv/bin/python -r requirements.txt
 ## Validate & Run Dev Set (Requires GCP Vertex AI or Model API Key)
 
 ```bash
-# 1. Static schema check via official google-research/ple kit ($0)
 cd ../ple-kit
 uv run python -m kit validate ../ori-ple-spine-harness
-
-# 2. Full local check + 29 Dev Tasks (generates artifacts/ for Kaggle submission)
 uv run python -m kit check ../ori-ple-spine-harness --env-file /path/to/.env
 uv run python eval/run.py ../ori-ple-spine-harness --env-file /path/to/.env
 ```
-*(No `artifacts/` directory is committed yet; run the 29 Dev Tasks and commit `artifacts/` alongside the harness before submitting to the Kaggle portal.)*
+*(No `artifacts/` directory is committed yet; run the 29 Dev Tasks and commit `artifacts/` before submitting to Kaggle.)*
 
 ## License
-Apache-2.0 (`taskbridge.py` vendored verbatim from `google-research/ple/sample_submissions/taskbridge.py`).
+Apache-2.0 (`taskbridge.py` vendored verbatim from `google-research/ple/sample_submissions/taskbridge.py`); vendored `ori_spine/` is MIT.
