@@ -24,6 +24,7 @@ import ori_spine
 import taskbridge
 
 MAX_EFFORT_MODELS = ("claude", "glm", "gpt-6", "deepseek-v4")
+XHIGH_EFFORT_MODELS = ("neon", "hydrogen", "helium")
 WRAP_UP_SEC = 240
 WRAP_UP = {
     "role": "user",
@@ -55,7 +56,12 @@ def get_effort(model: str) -> str:
   override = os.environ.get("REASONING_EFFORT")
   if override:
     return override
-  return "max" if any(m in model.lower() for m in MAX_EFFORT_MODELS) else "high"
+  lower = model.lower()
+  if any(m in lower for m in MAX_EFFORT_MODELS):
+    return "max"
+  if any(m in lower for m in XHIGH_EFFORT_MODELS):
+    return "xhigh"
+  return "high"
 
 
 def uses_cache_mark(model: str) -> bool:

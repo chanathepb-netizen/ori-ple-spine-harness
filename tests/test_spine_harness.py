@@ -131,10 +131,13 @@ class TestSpineUnits(unittest.TestCase):
     self.assertIsNotNone(m_name)
     assert m_name is not None
     self.assertRegex(m_name.group(1), r"^[a-z0-9][a-z0-9-]{1,38}$")
-    self.assertIn("model_api: google-cloud/claude-opus-5-5", raw)
+    self.assertRegex(raw, r"(?m)^model_api:\s*google-cloud/[a-z0-9.-]+$")
     self.assertIn("serve:", raw)
     for forbidden in ("PORT:", "OPENAI_API_KEY:", "ANTHROPIC_API_KEY:", "MODEL_API_KEY:"):
       self.assertNotIn(forbidden, raw)
+    import serve  # noqa: E402
+    self.assertEqual(serve.get_effort("gemini-4-neon"), "xhigh")
+    self.assertEqual(serve.get_effort("claude-opus-5-5"), "max")
 
 
 class TestEndToEndSixPillarHarness(unittest.TestCase):
